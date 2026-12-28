@@ -1,2 +1,2 @@
-# technova-osint-lab
-TechNova NT205 OSINT Lab — trang đăng nhập và dữ liệu hoàn toàn giả lập.
+# technovalab
+TechNovaLab — trang đăng nhập và cấu hình dữ liệu nội bộ
