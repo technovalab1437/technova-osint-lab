@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Cổng thực hành NT205 với dữ liệu giả lập của TechNova Vietnam.">
+<title>TechNova | Cổng thực hành NT205</title>
+<style>
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; background: #edf3f5; color: #142d38; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.wrap { max-width: 70rem; width: calc(100% - 2.5rem); margin-inline: auto; }
+header { background: #102f3b; color: #fff; }
+header .wrap { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.brand { font-size: 1.26rem; font-weight: 760; letter-spacing: -.03em; }
+.course { color: #b9d7dd; font-size: .84rem; text-align: right; }
+main { min-height: 73vh; padding-block: clamp(1.8rem, 7vw, 5rem); }
+.login { width: min(100%, 27rem); margin: 0 auto; }
+.panel { background: #fff; border: 1px solid #d5e2e6; border-radius: 1rem; padding: clamp(1.15rem, 5vw, 2.2rem); box-shadow: 0 10px 35px #153e4f0a; }
+h1 { font-size: clamp(1.7rem, 5vw, 2.38rem); letter-spacing: -.04em; line-height: 1.12; margin: 0 0 .75rem; }
+p { margin: .5rem 0 1.25rem; color: #465f68; }
+label { display: block; font-weight: 670; margin: 1rem 0 .35rem; }
+input, button { font: inherit; }
+input { display: block; width: 100%; color: inherit; border: 1px solid #75929d; border-radius: .4rem; padding: .62rem .7rem; background: #fcfeff; }
+button { border: 0; border-radius: .43rem; background: #08655a; color: white; padding: .65rem 1rem; font-weight: 680; cursor: pointer; }
+button:hover { background: #074f48; }
+button:disabled { opacity: .75; cursor: wait; }
+button[type=submit] { width: 100%; margin-top: 1.1rem; }
+:focus-visible { outline: 3px solid #ab5921; outline-offset: 4px; }
+.error { color: #a32f20; margin: .6rem 0 0; font-size: .9rem; }
+.error:empty { margin: 0; }
+.headline { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.3rem; }
+.headline p { margin-bottom: 0; overflow-wrap: anywhere; }
+.catalog { margin-top: 1.35rem; border: 1px solid #d5e2e6; border-radius: .75rem; background: white; overflow: hidden; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+caption { text-align: left; padding: .8rem 1rem; color: #465f68; font-size: .9rem; }
+th, td { padding: .72rem 1rem; border-bottom: 1px solid #dce7ea; vertical-align: top; }
+thead { background: #173e4c; color: #fff; }
+tbody tr:nth-child(even) { background: #f5fafb; }
+tbody tr:last-child td { border-bottom: 0; }
+code { font: .92em ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+footer { border-top: 1px solid #d5e2e6; color: #465f68; padding: 1rem 0; font-size: .88rem; }
+@media (max-width: 40rem) {
+ th, td { padding: .55rem .42rem; }
+ table { table-layout: fixed; font-size: .88rem; }
+ th:first-child, td:first-child { width: 27%; }
+ th:nth-child(2), td:nth-child(2) { width: 38%; }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="brand">TechNova Vietnam</span><span class="course">NT205 · Cổng thực hành</span></div></header>
+<main class="wrap">
+<section class="panel login" id="login" aria-labelledby="login-title">
+  <h1 id="login-title">Đăng nhập lab</h1>
+  <p>Dùng tài khoản trong <code>TechNova_Credentials_Mau.txt</code>.</p>
+  <form id="login-form">
+    <label for="username">Tên đăng nhập</label>
+    <input id="username" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false">
+    <label for="password">Mật khẩu</label>
+    <input id="password" type="password" required autocomplete="off" aria-describedby="feedback">
+    <button id="submit" type="submit" disabled>Đăng nhập</button>
+    <p id="feedback" class="error" role="alert"></p>
+  </form>
+  <noscript><p>Hãy bật JavaScript để dùng bản mô phỏng.</p></noscript>
+</section>
+<section id="inventory" aria-labelledby="inventory-title" hidden>
+  <div class="headline">
+    <div><h1 id="inventory-title" tabindex="-1">Danh mục hệ thống nội bộ</h1><p>Đã đăng nhập với <code id="current-user"></code>.</p></div>
+    <button id="logout" type="button">Đăng xuất</button>
+  </div>
+  <div class="catalog">
+  <table>
+    <caption>Hệ thống và mật khẩu thực hành do TechNova mô phỏng.</caption>
+    <thead><tr><th scope="col">Hệ thống</th><th scope="col">Tên miền nội bộ</th><th scope="col">Mật khẩu mẫu</th></tr></thead>
+    <tbody id="domain-rows"></tbody>
+  </table>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">Môi trường giả lập NT205. Cổng kiểm tra tài khoản trong trình duyệt và không gửi dữ liệu đăng nhập.</div></footer>
+<script>
+'use strict';
+const accounts = new Map([["technova_lab_admin", {"salt": "9e607cf178452627be5f75160c843bf2", "digest": "6018addebe37dadec4e050e08c311dc3577a8c94a0492e98991f30aa2229b8f7"}], ["technova_lab_user", {"salt": "f084d91d1552da55f345bfa44d78e9f0", "digest": "0a8bfaec841ae6da21f72ae5dd88e7b46f06719bb83d184e3e8b3339e77361fa"}]]);
+const domains = [["Cổng nhân sự", "hr.technova.example", "DEMO-Lyvw34OipcQ"], ["Hộp thư nội bộ", "mail.technova.example", "DEMO-tffgcjODTXA"], ["Kho mã nguồn", "git.technova.example", "DEMO-rBh8ZSem6xU"], ["Bảng theo dõi tác vụ", "tasks.technova.example", "DEMO-cWNqbVub8-c"], ["Kho tài liệu", "docs.technova.example", "DEMO-660NllKQDqw"]];
+const find = (id) => document.getElementById(id);
+const form = find('login-form');
+const button = find('submit');
+const login = find('login');
+const inventory = find('inventory');
+const username = find('username');
+const password = find('password');
+const feedback = find('feedback');
+const rows = find('domain-rows');
+
+function showInventory(name) {
+  find('current-user').textContent = name;
+  const rendered = domains.map(([system, domain, samplePassword]) => {
+    const row = document.createElement('tr');
+    for (const [index, value] of [system, domain, samplePassword].entries()) {
+      const cell = document.createElement('td');
+      if (index === 0) {
+        cell.textContent = value;
+      } else {
+        const code = document.createElement('code');
+        code.textContent = value;
+        cell.append(code);
+      }
+      row.append(cell);
+    }
+    return row;
+  });
+  rows.replaceChildren(...rendered);
+  login.hidden = true;
+  inventory.hidden = false;
+  find('inventory-title').focus();
+}
+
+async function checkPassword(account, value) {
+  const input = new TextEncoder().encode(account.salt + ':' + value);
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return hex === account.digest;
+}
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  button.disabled = true;
+  feedback.textContent = '';
+  const name = username.value.trim();
+  const account = accounts.get(name);
+  try {
+    if (!account || !(await checkPassword(account, password.value))) {
+      feedback.textContent = 'Tên đăng nhập hoặc mật khẩu chưa đúng.';
+      password.focus();
+      return;
+    }
+    form.reset();
+    showInventory(name);
+  } catch {
+    feedback.textContent = 'Không thể kiểm tra đăng nhập. Hãy mở trang qua HTTPS hoặc localhost.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
+find('logout').addEventListener('click', () => {
+  inventory.hidden = true;
+  rows.replaceChildren();
+  find('current-user').textContent = '';
+  login.hidden = false;
+  username.focus();
+});
+
+if (window.crypto?.subtle) {
+  button.disabled = false;
+} else {
+  feedback.textContent = 'Hãy mở trang qua HTTPS hoặc localhost để đăng nhập lab.';
+}
+</script>
+</body>
+</html>
