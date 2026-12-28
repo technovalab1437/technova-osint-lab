@@ -81,8 +81,19 @@ footer { border-top: 1px solid #d5e2e6; color: #465f68; padding: 1rem 0; font-si
 <footer><div class="wrap">Cổng kiểm tra tài khoản trong trình duyệt và không gửi dữ liệu đăng nhập.</div></footer>
 <script>
 'use strict';
-const accounts = new Map([["technova_lab_admin", {"salt": "9e607cf178452627be5f75160c843bf2", "digest": "6018addebe37dadec4e050e08c311dc3577a8c94a0492e98991f30aa2229b8f7"}], ["technova_lab_user", {"salt": "f084d91d1552da55f345bfa44d78e9f0", "digest": "0a8bfaec841ae6da21f72ae5dd88e7b46f06719bb83d184e3e8b3339e77361fa"}]]);
-const domains = [["Cổng nhân sự", "hr.technova.example", "DEMO-Lyvw34OipcQ"], ["Hộp thư nội bộ", "mail.technova.example", "DEMO-tffgcjODTXA"], ["Kho mã nguồn", "git.technova.example", "DEMO-rBh8ZSem6xU"], ["Bảng theo dõi tác vụ", "tasks.technova.example", "DEMO-cWNqbVub8-c"], ["Kho tài liệu", "docs.technova.example", "DEMO-660NllKQDqw"]];
+const envelopes = [
+  {
+    "salt": "oD50rWf0vSny/cpHUa7S6g==",
+    "iv": "8FEH05VM4euWug7Z",
+    "ciphertext": "aOZVSGzE5Jm3y9znw7DdXBbceeHQMLW5CcVa5e6tBk93v3qKQTYKOcTnsfLsU6RGij6RQd56EEgTLW5qxfExpq0uUToVCjt10oLUHt8KWFBkhgaiLfNdAniHFUSf1dN+Dbj+kTb8RuHXyFK/UEE2YabObfieKsgoiQc9yjuy78mzeNa9i+IsIynmhqQutLdZHSMFD7W50jf/M/kyZkVVqbZldUNu/xB+k7AAVJFQFFZJRme0WirwS5+rW13WRcXBcq6ajiDmMX4v1DpBPJTeJk0nZqwVJjXM5bm6LhzG4MGmbwYuT2Ur8IcGTWf3YYxAKF3jZionqQWbBQ0YH3PrvyrN4jwjTlqSz8FbPGRiqg//2zzFcuv8PRDxsZKHSIg2l4dIuhKWbw+8GLT6TW9qQW4KTxO2Gl6zhuN8fBZjyD7JQXApveeaQ/diJv/ZoAWgQKPGNWE7PhCRYQd8M2a2zBRZKBNk1012ICptQtGeSAUxG3tNGpaeJIZFvTNHexwrDBksOGcV/6A3lJlBg7UFqcVJBqUK+7tSwTaNe5e9tMiCEVT6vLgdc6OY"
+  },
+  {
+    "salt": "ej6QnUPCrE/RPwNhAiA51Q==",
+    "iv": "nAj0hUsdRr8WvyJP",
+    "ciphertext": "KzoMbG/5ykB5TxdgnsK7mzv6xDQSSFoo/vfRL48jXRZC8w5pG+v9/ZzfS3UwXwpOdACkyNR2S8bThmIKng6xwponjdEL4EQDDaDZ7B/gtfpMXC+oQUsw8AeHpgJntFx711h51vmvwHRFM0cX58IzYQOGVu1HP7QPhrvj1xOQMINLjL7ZcsoKkRCHY32ugv5Kz9nb3L/1DSH0Yu4x6DSh6CmkzUHuCWI6im1kI4VrmUnfolIDycpEygqQjdyH1EhcbJEZdfFIzDAbKYIGBWdKRCVKe5EzsxkbTXYXQXvm+/9XU3ufz1fc2dXnkWavO+XO1p7KdMQRBf4+MoFL/xsXvLPdUGcL7UfO9lJpw2U0BU2wcBQDg93ekKCY/82dOQSocnoDMv+Oa/27a2kVFSd0NKRE2J/cpHfWSTkpy65X1rzvS/qOGFVewP8fiT8fTmSi/r8IXjsCRgVwYGn8oxlIr+zG4K+xzUtGF3GlS/+mCfawncrVyhBVDxOUX9vJAJpAzau2TrLfyrai6EWEXJQisPYGDqHTws92YG6V6tu25TIHbebCwvHi11m+"
+  }
+];
+const iterations = 600000;
 const find = (id) => document.getElementById(id);
 const form = find('login-form');
 const button = find('submit');
@@ -93,7 +104,7 @@ const password = find('password');
 const feedback = find('feedback');
 const rows = find('domain-rows');
 
-function showInventory(name) {
+function showInventory(name, domains) {
   find('current-user').textContent = name;
   const rendered = domains.map(([system, domain, samplePassword]) => {
     const row = document.createElement('tr');
@@ -116,11 +127,33 @@ function showInventory(name) {
   find('inventory-title').focus();
 }
 
-async function checkPassword(account, value) {
-  const input = new TextEncoder().encode(account.salt + ':' + value);
-  const digest = await crypto.subtle.digest('SHA-256', input);
-  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return hex === account.digest;
+const bytesFromBase64 = (value) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+
+async function unlockInventory(name, value) {
+  const material = new TextEncoder().encode(JSON.stringify([name, value]));
+  const baseKey = await crypto.subtle.importKey('raw', material, 'PBKDF2', false, ['deriveKey']);
+  for (const envelope of envelopes) {
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: bytesFromBase64(envelope.salt), iterations },
+      baseKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['decrypt']
+    );
+    let plaintext;
+    try {
+      plaintext = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: bytesFromBase64(envelope.iv) },
+        key,
+        bytesFromBase64(envelope.ciphertext)
+      );
+    } catch (error) {
+      if (error.name === 'OperationError') continue;
+      throw error;
+    }
+    return JSON.parse(new TextDecoder().decode(plaintext));
+  }
+  return null;
 }
 
 form.addEventListener('submit', async (event) => {
@@ -128,15 +161,15 @@ form.addEventListener('submit', async (event) => {
   button.disabled = true;
   feedback.textContent = '';
   const name = username.value.trim();
-  const account = accounts.get(name);
   try {
-    if (!account || !(await checkPassword(account, password.value))) {
+    const domains = await unlockInventory(name, password.value);
+    if (!domains) {
       feedback.textContent = 'Tên đăng nhập hoặc mật khẩu chưa đúng.';
       password.focus();
       return;
     }
     form.reset();
-    showInventory(name);
+    showInventory(name, domains);
   } catch {
     feedback.textContent = 'Không thể kiểm tra đăng nhập. Hãy mở trang qua HTTPS hoặc localhost.';
   } finally {
